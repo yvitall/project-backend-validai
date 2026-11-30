@@ -6,6 +6,8 @@ import java.util.Locale;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.yvital.validai.core.exception.BusinessException;
+import com.yvital.validai.core.exception.ResourceNotFoundException;
 import com.yvital.validai.domain.enums.UserRole;
 import com.yvital.validai.domain.model.User;
 import com.yvital.validai.domain.repository.UserRepository;
@@ -38,45 +40,45 @@ public class UserService {
 
     public User findById(Long id) {
         return userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado com o ID: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado com o ID: " + id));
     }
 
     public User createUser(User user) {
         String email = user.getEmail().trim().toLowerCase(Locale.ROOT);
         if (userRepository.existsByEmail(email)) {
-            throw new RuntimeException("Este e-mail já está cadastrado.");
+            throw new BusinessException("Este e-mail já está cadastrado.");
         }
         String hashSenha = passwordEncoder.encode(user.getPasswordHash());
 
         user.setEmail(email);
         user.setRole(UserRole.PARTICIPANT);
         user.setPasswordHash(hashSenha);
-        user.setCreatedAt(user.getCreatedAt());
 
         return userRepository.save(user);
     }
 
     public User login(String email, String password) {
         User user = userRepository.findByEmail(email.trim().toLowerCase(Locale.ROOT))
-                .orElseThrow(() -> new RuntimeException("Credenciais Inválidas."));
+                .orElseThrow(() -> new ResourceNotFoundException("Credenciais Inválidas."));
 
         if (!passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new RuntimeException("Credenciais Inválidas.");
+            throw new ResourceNotFoundException("Credenciais Inválidas.");
         }
         return user;
     }
 
     public User updateUser(Long id, User dadosAtualizados) {
         User usuarioExistente = findById(id);
+        String novoEmail = dadosAtualizados.getEmail().trim().toLowerCase(Locale.ROOT);
 
-        if (!usuarioExistente.getEmail().equals(dadosAtualizados.getEmail())
-                && userRepository.existsByEmail(dadosAtualizados.getEmail())) {
-            throw new RuntimeException("Este e-mail já está em uso.");
+        if (!usuarioExistente.getEmail().equals(novoEmail)
+                && userRepository.existsByEmail(novoEmail)) {
+            throw new BusinessException("Este e-mail já está em uso.");
         }
 
         usuarioExistente.setFirstName(dadosAtualizados.getFirstName());
         usuarioExistente.setLastName(dadosAtualizados.getLastName());
-        usuarioExistente.setEmail(dadosAtualizados.getEmail());
+        usuarioExistente.setEmail(novoEmail);
 
         return userRepository.save(usuarioExistente);
     }
@@ -88,6 +90,6 @@ public class UserService {
 
     public User findByEmail(String email) {
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Usuário não encontrado com o email: " + email));
+                .orElseThrow(() -> new BusinessException("Usuário não encontrado com o email: " + email));
     }
 }
