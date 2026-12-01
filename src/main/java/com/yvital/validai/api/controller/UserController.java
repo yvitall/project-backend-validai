@@ -27,6 +27,7 @@ import com.yvital.validai.domain.enums.UserRole;
 import com.yvital.validai.domain.model.User;
 import com.yvital.validai.domain.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -39,6 +40,7 @@ public class UserController {
     private final UserMapper userMapper;
 
     // 1.1 Cadastro de Usuário
+    @Operation(summary = "Endpoint para cadastro de usuários", description = "Libera acesso ao sistema")
     @PostMapping("/register")
     public ResponseEntity<UserResponseDTO> registerUser(@Valid @RequestBody UserCreateDTO request) {
         User userEntity = userMapper.toEntity(request);
@@ -48,6 +50,7 @@ public class UserController {
     }
 
     // 1.9 Listagem de Usuários (Admin)
+    @Operation(summary = "Lista todos os usuários", description = "Requer perfil ADMIN")
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping()
     public ResponseEntity<List<UserResponseDTO>> getAllUsers(
@@ -60,6 +63,7 @@ public class UserController {
     }
 
     // 1.10 Atualização de Papel (Admin)
+    @Operation(summary = "Permite alteração de cargo do usuário", description = "Requer perfil ADMIN")
     @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{userId}/role")
     public ResponseEntity<UserResponseDTO> updateUserRole(
@@ -70,6 +74,7 @@ public class UserController {
     }
 
     // 1.11 Remoção de Usuário (Soft Delete ou Hard Delete)
+    @Operation(summary = "Permite exclusão de um usuário", description = "Requer perfil ADMIN")
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{userId}")
     public ResponseEntity<Void> deleteUser(@PathVariable("userId") Long userId) {
@@ -78,6 +83,7 @@ public class UserController {
     }
 
     // 1.12 Alteração dos Dados Pessoais do Próprio Usuário
+    @Operation(summary = "Permite alteração de dados pessoais do próprio usuário", description = "Requer auth")
     @PutMapping("/me")
     public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UserUpdateDTO updateDTO,
             Authentication authentication) {
@@ -88,6 +94,7 @@ public class UserController {
         return ResponseEntity.ok(userMapper.toResponse(updatedUser));
     }
 
+    @Operation(summary = "Retorna dados do usuário autenticado", description = "Requer auth")
     @GetMapping("/me")
     public ResponseEntity<UserResponseDTO> getMyProfile(Authentication authentication) {
         String email = authentication.getName();

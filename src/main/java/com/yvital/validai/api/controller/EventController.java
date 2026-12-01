@@ -24,6 +24,7 @@ import com.yvital.validai.domain.model.User;
 import com.yvital.validai.domain.service.EventService;
 import com.yvital.validai.domain.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class EventController {
     private final UserService userService;
     private final EventMapper eventMapper;
 
+    @Operation(summary = "Cria um novo evento", description = "Requer perfil ADMIN ou ORGANIZER. Regras: data mínima para amanhã (RN08) e título único na data (RN07).")
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'ORGANIZER')")
     public ResponseEntity<EventResponseDTO> create(@Valid @RequestBody EventCreateDTO dto, Authentication auth) {
@@ -44,12 +46,14 @@ public class EventController {
         return ResponseEntity.status(HttpStatus.CREATED).body(eventMapper.toResponse(saved));
     }
 
+    @Operation(summary = "Busca todos os eventos", description = "Permite filtrar eventos por status")
     @GetMapping
     public ResponseEntity<List<EventResponseDTO>> findAll(@RequestParam(required = false) StatusEvent status) {
         List<Event> events = (status != null) ? eventService.findByStatus(status) : eventService.findAll();
         return ResponseEntity.ok(events.stream().map(eventMapper::toResponse).toList());
     }
 
+    @Operation(summary = "Deleta um evento", description = "Requer perfil ADMIN ou ORGANIZER.")
     @PatchMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('ADMIN', 'ORGANIZER')")
     public ResponseEntity<EventResponseDTO> cancel(@PathVariable Long id, Authentication auth) {

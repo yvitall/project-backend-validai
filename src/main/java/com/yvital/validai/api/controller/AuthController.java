@@ -12,6 +12,7 @@ import com.yvital.validai.core.security.TokenService;
 import com.yvital.validai.domain.model.User;
 import com.yvital.validai.domain.service.UserService;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -24,6 +25,7 @@ public class AuthController {
     private final TokenService tokenService;
 
     // 1.2 Login (Autenticação)
+    @Operation(summary = "Endpoint para login/autenticação do usuário", description = "Libera acesso ao sistema")
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDTO> loginUser(@Valid @RequestBody UserLoginDTO loginRequest) {
         User userAuth = userService.login(loginRequest.getEmail(), loginRequest.getPassword());
