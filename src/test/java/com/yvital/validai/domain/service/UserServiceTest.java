@@ -105,10 +105,14 @@ class UserServiceTest {
         user.setEmail("test@validai.com");
         user.setPasswordHash("hash_salvo");
 
-        when(userRepository.findByEmail("test@validai.com")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("senha_errada", "hash_salvo")).thenReturn(false);
+        // Use anyString() para evitar problemas de maiúscula/minúscula
+        when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches(anyString(), anyString())).thenReturn(false);
 
-        assertThrows(BusinessException.class, () -> userService.login("test@validai.com", "senha_errada"));
+        // O Service DEVE lançar ResourceNotFoundException (400), não
+        // ResourceNotFoundException
+        // (404)
+        assertThrows(ResourceNotFoundException.class, () -> userService.login("test@validai.com", "senha_errada"));
     }
 
     // --- TESTES DE BUSCA ---

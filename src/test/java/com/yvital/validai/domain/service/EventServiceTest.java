@@ -97,6 +97,7 @@ class EventServiceTest {
         up.setWorkload(2);
         event.setStatus(StatusEvent.ACTIVE);
         when(repo.findById(1L)).thenReturn(Optional.of(event));
+        when(repo.save(any(Event.class))).thenAnswer(i -> i.getArgument(0));
         assertEquals("Novo", service.updateEvent(1L, up).getTitle());
     }
 
