@@ -79,9 +79,12 @@ public class UserController {
 
     // 1.12 Alteração dos Dados Pessoais do Próprio Usuário
     @PutMapping("/me")
-    public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UserUpdateDTO updateDTO) {
-        User userToUpdate = userMapper.toEntity(updateDTO);
-        User updatedUser = userService.updateUser(updateDTO.getId(), userToUpdate);
+    public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UserUpdateDTO updateDTO,
+            Authentication authentication) {
+        // Pega o e-mail do Token JWT, busca no banco e atualiza APENAS os dados desse
+        // usuário.
+        User currentUser = userService.findByEmail(authentication.getName());
+        User updatedUser = userService.updateUser(currentUser.getId(), userMapper.toEntity(updateDTO));
         return ResponseEntity.ok(userMapper.toResponse(updatedUser));
     }
 
