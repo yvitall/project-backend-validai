@@ -1,6 +1,8 @@
 package com.yvital.validai.domain.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -8,13 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.yvital.validai.core.exception.BusinessException;
 import com.yvital.validai.core.exception.ResourceNotFoundException;
-
 import com.yvital.validai.domain.enums.StatusEvent;
 import com.yvital.validai.domain.enums.StatusRegistrations;
+import com.yvital.validai.domain.enums.UserRole;
 import com.yvital.validai.domain.model.Event;
 import com.yvital.validai.domain.model.Registration;
 import com.yvital.validai.domain.model.User;
-
 import com.yvital.validai.domain.repository.EventRepository;
 import com.yvital.validai.domain.repository.RegistrationRepository;
 
@@ -90,5 +91,52 @@ public class RegistrationService {
 
         registration.setStatus(StatusRegistrations.CANCELED);
         registrationRepository.save(registration);
+    }
+
+    @Transactional
+    public Registration confirmAttendance(Long eventId, User user, String qrCode) {
+        Registration registration = registrationRepository.findByQrCode(qrCode)
+                .orElseThrow(() -> new ResourceNotFoundException("QR Code inválido ou inscrição não encontrada"));
+
+        if (!registration.getEvent().getId().equals(eventId)) {
+            throw new BusinessException("QR Code não pertence a este evento");
+        }
+
+        if (registration.getStatus() != StatusRegistrations.ACTIVE) {
+            throw new BusinessException("Apenas inscrições ativas podem ter presença confirmada.");
+        }
+
+        if (registration.getEvent().getDate().isAfter(LocalDate.now())) {
+            throw new BusinessException("O evento ainda não ocorreu. Não é possível validar presença.");
+        }
+
+        boolean isAdmin = user.getRole() == UserRole.ADMIN;
+        boolean isOwner = registration.getEvent().getOrganizer().getId().equals(user.getId());
+        if (!isAdmin && !isOwner) {
+            throw new BusinessException("Apenas o organizador do evento ou um ADMIN podem confirmar presença.");
+        }
+
+        registration.setStatus(StatusRegistrations.ATTENDED); // Muda para ATTENDED
+        registration.setAttendanceConfirmed(true); // Marca como confirmada
+        registration.setAttendanceConfirmedAt(LocalDateTime.now()); // Registra o momento exato
+
+        return registrationRepository.save(registration);
+    }
+
+    public List<Registration> findMyRegistrations(User user) {
+        return registrationRepository.findByUserId(user.getId());
+    }
+
+    public List<Registration> findRegistrationsOnEvent(Long eventId, User user) {
+        Event event = eventRepository.findById(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Não foi encontrado nenhuma inscrição neste evento."));
+
+        boolean isAdmin = user.getRole() == UserRole.ADMIN;
+        boolean isOwner = event.getOrganizer().getId().equals(user.getId());
+        if (!isAdmin && !isOwner) {
+            throw new BusinessException("Apenas o organizador do evento ou um ADMIN podem ver os inscritos.");
+        }
+
+        return registrationRepository.findByEventId(eventId);
     }
 }
