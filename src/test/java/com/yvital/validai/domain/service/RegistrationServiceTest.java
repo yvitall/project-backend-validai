@@ -3,6 +3,7 @@ package com.yvital.validai.domain.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import com.yvital.validai.core.exception.BusinessException;
 import com.yvital.validai.core.exception.ResourceNotFoundException;
 import com.yvital.validai.domain.enums.StatusEvent;
 import com.yvital.validai.domain.enums.StatusRegistrations;
+import com.yvital.validai.domain.enums.UserRole;
 import com.yvital.validai.domain.model.Event;
 import com.yvital.validai.domain.model.Registration;
 import com.yvital.validai.domain.model.User;
@@ -41,6 +43,8 @@ public class RegistrationServiceTest {
 
     private Event eventoMock;
     private User usuarioMock;
+    private User organizadorMock;
+    private Registration registrationMock;
 
     @BeforeEach
     void setUp() {
@@ -48,10 +52,20 @@ public class RegistrationServiceTest {
         eventoMock.setId(1L);
         eventoMock.setStatus(StatusEvent.ACTIVE);
         eventoMock.setCapacity(10);
-        eventoMock.setDate(LocalDate.now().plusDays(5)); // Evento no futuro
+        eventoMock.setDate(LocalDate.now().plusDays(5));
 
         usuarioMock = new User();
         usuarioMock.setId(1L);
+        usuarioMock.setRole(UserRole.PARTICIPANT); // ← importante para confirmAttendance
+
+        // ADICIONE: inicializa organizador
+        organizadorMock = new User();
+        organizadorMock.setId(2L);
+        organizadorMock.setRole(UserRole.ORGANIZER);
+
+        // CORRIJA: inicializa registrationMock antes de usar
+        registrationMock = new Registration();
+        registrationMock.setQrCode("qrcodevalidoteste");
     }
 
     @Test // --- CENÁRIO POSITIVO --
@@ -131,5 +145,79 @@ public class RegistrationServiceTest {
 
         // O teste espera BusinessException por lotação
         assertThrows(BusinessException.class, () -> registrationService.createRegistration(1L, usuarioMock));
+    }
+
+    @Test
+    void confirmAttendance_sucesso() {
+        // Cenário: evento já ocorreu, inscrição ACTIVE, usuário é organizador.
+        Event eventoPassado = new Event();
+        eventoPassado.setId(1L);
+        eventoPassado.setDate(LocalDate.now().minusDays(1));
+        eventoPassado.setOrganizer(organizadorMock);
+
+        Registration reg = new Registration();
+        reg.setId(10L);
+        reg.setEvent(eventoPassado);
+        reg.setStatus(StatusRegistrations.ACTIVE);
+        reg.setQrCode("abc");
+
+        when(registrationRepository.findByQrCode("abc")).thenReturn(Optional.of(reg));
+        when(registrationRepository.save(any(Registration.class))).thenAnswer(i -> i.getArgument(0));
+
+        Registration updated = registrationService.confirmAttendance(1L, organizadorMock, "abc");
+
+        assertEquals(StatusRegistrations.ATTENDED, updated.getStatus());
+        assertTrue(updated.isAttendanceConfirmed());
+        assertNotNull(updated.getAttendanceConfirmedAt());
+    }
+
+    @Test
+    void confirmAttendance_qrInvalido_lancaResourceNotFound() {
+        when(registrationRepository.findByQrCode("invalido")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class,
+                () -> registrationService.confirmAttendance(1L, organizadorMock, "invalido"));
+    }
+
+    @Test
+    void confirmAttendance_eventoFuturo_lancaBusinessException() {
+        Event eventoFuturo = new Event();
+        eventoFuturo.setId(1L);
+        eventoFuturo.setDate(LocalDate.now().plusDays(1));
+        eventoFuturo.setOrganizer(organizadorMock);
+
+        Registration reg = new Registration();
+        reg.setId(10L);
+        reg.setEvent(eventoFuturo);
+        reg.setStatus(StatusRegistrations.ACTIVE);
+        reg.setQrCode("abc");
+
+        when(registrationRepository.findByQrCode("abc")).thenReturn(Optional.of(reg));
+
+        assertThrows(BusinessException.class,
+                () -> registrationService.confirmAttendance(1L, organizadorMock, "abc"));
+    }
+
+    @Test
+    void confirmAttendance_usuarioSemPermissao_lancaBusinessException() {
+        Event eventoPassado = new Event();
+        eventoPassado.setId(1L);
+        eventoPassado.setDate(LocalDate.now().minusDays(1));
+        eventoPassado.setOrganizer(organizadorMock); // Organizador é outro
+
+        Registration reg = new Registration();
+        reg.setId(10L);
+        reg.setEvent(eventoPassado);
+        reg.setStatus(StatusRegistrations.ACTIVE);
+        reg.setQrCode("abc");
+
+        User participante = new User();
+        participante.setId(3L);
+        participante.setRole(UserRole.PARTICIPANT);
+
+        when(registrationRepository.findByQrCode("abc")).thenReturn(Optional.of(reg));
+
+        assertThrows(BusinessException.class,
+                () -> registrationService.confirmAttendance(1L, participante, "abc"));
     }
 }
