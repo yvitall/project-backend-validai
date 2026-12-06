@@ -31,12 +31,12 @@ public class Certificate {
     @JoinColumn(name = "registration_id")
     private Registration registration;
 
-    @Column(name = "issue_date", nullable = false, insertable = false,updatable = false)
+    @Column(name = "issue_date", insertable = true, updatable = false)
     private LocalDate issueDate;
 
     @Column(name = "certificate_code", nullable = false, unique = true)
     private String certificateCode;
-    
+
     @Column(name = "pdf_url", nullable = false, unique = true)
     private String pdfUrl;
 }
