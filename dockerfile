@@ -4,7 +4,7 @@ FROM eclipse-temurin:21-jdk-alpine
 # Define o diretório de trabalho dentro do container
 WORKDIR /app
 
-# Copia todos os arquivos do projeto para dentro do container
+# Copia todos os arquivos do projeto para dentro do container   
 COPY . .
 
 # Dá permissão de execução para o gradlew
